@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gamification in Foreign Language Teaching – Student Knowledge Check Map</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f0f2f5;
+    color: #2c3e50;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: white;
+    padding: 16px 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    position: relative;
+    z-index: 100;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .header h1 { font-size: 1.4rem; font-weight: 600; }
+  .header-subtitle { font-size: 0.85rem; opacity: 0.9; margin-top: 2px; }
+  .header-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  .header-btn {
+    padding: 6px 14px;
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: white;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+  }
+  .header-btn:hover { background: rgba(255,255,255,0.25); }
+  .progress-info { font-size: 0.85rem; opacity: 0.95; margin-right: 12px; align-self: center; }
+
+  /* Map Canvas */
+  .map-container {
+    position: relative;
+    width: 100%;
+    height: calc(100vh - 70px);
+    overflow: hidden;
+    background: #e8ecf1;
+    cursor: grab;
+  }
+  .map-container.dragging { cursor: grabbing; }
+  .map-canvas {
+    position: absolute;
+    width: 2400px;
+    height: 1600px;
+    transform-origin: 0 0;
+    transition: transform 0.1s ease-out;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  /* Map Nodes */
+  .map-node {
+    position: absolute;
+    width: 280px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    cursor: pointer;
+    transition: all 0.3s;
+    border-left: 5px solid #4f46e5;
+  }
+  .map-node:hover {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  }
+  .map-node.completed { border-left-color: #10b981; }
+  .map-node.completed .node-header { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+  .node-header {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: white;
+    padding: 14px 16px;
+    border-radius: 12px 12px 0 0;
+    font-weight: 600;
+    font-size: 0.95rem;
+  }
+  .node-body { padding: 16px; }
+  .node-title { font-size: 1rem; font-weight: 600; margin-bottom: 6px; color: #1e293b; }
+  .node-desc { font-size: 0.85rem; color: #64748b; line-height: 1.4; }
+  .node-badge {
+    display: inline-block;
+    padding: 3px 8px;
+    background: #e0e7ff;
+    color: #4338ca;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    margin-top: 8px;
+    font-weight: 500;
+  }
+
+  /* Zoom Controls */
+  .zoom-controls {
+    position: absolute;
+    bottom: 24px;
+    right: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 50;
+  }
+  .zoom-btn {
+    width: 40px;
+    height: 40px;
+    background: white;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: #475569;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+  }
+  .zoom-btn:hover { background: #f8fafc; border-color: #94a3b8; }
+
+  /* Instructions Bar */
+  .instructions-bar {
+    position: absolute;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: white;
+    padding: 10px 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    font-size: 0.85rem;
+    color: #475569;
+    z-index: 50;
+    white-space: nowrap;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: white;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 900px;
+    max-height: 90vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .modal-header {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: white;
+    padding: 18px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-title { font-size: 1.15rem; font-weight: 600; }
+  .modal-close {
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: white;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 1.2rem;
+    transition: all 0.2s;
+  }
+  .modal-close:hover { background: rgba(255,255,255,0.3); }
+  .modal-body { padding: 24px; overflow-y: auto; flex: 1; }
+  .modal-footer {
+    padding: 16px 24px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-nav-btn {
+    padding: 8px 18px;
+    background: #4f46e5;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .modal-nav-btn:hover { background: #4338ca; }
+  .modal-nav-btn:disabled { background: #cbd5e1; cursor: not-allowed; }
+  .modal-nav-btn.secondary { background: white; color: #475569; border: 1px solid #cbd5e1; }
+  .modal-nav-btn.secondary:hover { background: #f1f5f9; }
+  .modal-progress { font-size: 0.9rem; color: #64748b; font-weight: 500; }
+
+  /* Question Styles */
+  .question-container { margin-bottom: 24px; }
+  .question-text { font-size: 1.05rem; font-weight: 600; margin-bottom: 16px; color: #1e293b; }
+  .match-area { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 750px) { .match-area { grid-template-columns: 1fr; } }
+
+  .match-column {
+    background: #f8fafc;
+    padding: 16px;
+    border-radius: 8px;
+    border: 2px solid #e2e8f0;
+  }
+  .match-column-title { font-size: 0.85rem; font-weight: 600; color: #475569; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .draggable-item {
+    background: white;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-radius: 6px;
+    border: 2px solid #e2e8f0;
+    cursor: grab;
+    transition: all 0.2s;
+    font-size: 0.88rem;
+    line-height: 1.4;
+  }
+  .draggable-item:hover { border-color: #4f46e5; transform: translateY(-2px); box-shadow: 0 4px 8px rgba(79, 70, 229, 0.15); }
+  .draggable-item.dragging { opacity: 0.5; cursor: grabbing; }
+  .draggable-item.short { font-weight: 600; text-align: center; }
+
+  .drop-zone {
+    background: white;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-radius: 6px;
+    border: 2px dashed #cbd5e1;
+    min-height: 80px;
+    transition: all 0.2s;
+    font-size: 0.88rem;
+    line-height: 1.4;
+  }
+  .drop-zone.drag-over { border-color: #4f46e5; background: #eef2ff; }
+  .drop-zone.filled { border-style: solid; border-color: #4f46e5; background: #eef2ff; }
+  .drop-zone.correct { border-color: #10b981; background: #d1fae5; }
+  .drop-zone.incorrect { border-color: #ef4444; background: #fee2e2; }
+
+  .drop-zone .matched-text {
+    margin-top: 8px;
+    padding: 8px;
+    background: white;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    border: 1px solid #e2e8f0;
+  }
+  .drop-zone .correct-answer-hint {
+    font-size: 0.82rem;
+    color: #065f46;
+    margin-top: 8px;
+    font-style: italic;
+    padding: 8px;
+    background: rgba(16, 185, 129, 0.1);
+    border-radius: 4px;
+    border-left: 3px solid #10b981;
+  }
+  .drop-zone .map-redirect-hint {
+    font-size: 0.82rem;
+    color: #991b1b;
+    margin-top: 8px;
+    padding: 8px;
+    background: rgba(239, 68, 68, 0.1);
+    border-radius: 4px;
+    border-left: 3px solid #ef4444;
+    font-weight: 500;
+  }
+
+  /* Feedback Box */
+  .feedback-box {
+    margin-top: 20px;
+    padding: 16px;
+    border-radius: 8px;
+    display: none;
+  }
+  .feedback-box.show { display: block; animation: fadeIn 0.3s ease; }
+  .feedback-box.success { background: #d1fae5; border-left: 4px solid #10b981; color: #065f46; }
+  .feedback-box.error { background: #fee2e2; border-left: 4px solid #ef4444; color: #991b1b; }
+  .feedback-box.partial { background: #fef3c7; border-left: 4px solid #f59e0b; color: #78350f; }
+  .feedback-box h3 { margin-bottom: 8px; font-size: 1.05rem; }
+  .feedback-box p { font-size: 0.9rem; line-height: 1.5; }
+  .feedback-box .explain { margin-top: 8px; font-size: 0.88rem; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* How to Use Modal Content */
+  .how-to-use-content { line-height: 1.6; font-size: 0.95rem; color: #334155; }
+  .how-to-use-content h3 { margin-top: 16px; margin-bottom: 8px; color: #1e293b; font-size: 1rem; }
+  .how-to-use-content ul { margin-left: 20px; margin-bottom: 12px; }
+  .how-to-use-content li { margin-bottom: 6px; }
+  .highlight { background: #fef3c7; padding: 2px 4px; border-radius: 4px; font-weight: 500; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>Gamification in Foreign Language Teaching</h1>
+    <div class="header-subtitle">Complete the map to check what you have understood from the Gamification map</div>
+  </div>
+  <div class="header-controls">
+    <div class="progress-info" id="progressInfo">Completed sections: 0 of 3</div>
+    <button class="header-btn" id="mapBtn">Map</button>
+    <button class="header-btn" id="outlineBtn">Outline</button>
+    <button class="header-btn" id="firstTopicBtn">Open first topic</button>
+    <button class="header-btn" id="resetBtn">Reset answers</button>
+    <button class="header-btn" id="howToUseBtn">How to use</button>
+  </div>
+</div>
+
+<div class="map-container" id="mapContainer">
+  <div class="instructions-bar">
+    Select a topic · Drag the map to move · Use + / − to zoom
+  </div>
+
+  <div class="map-canvas" id="mapCanvas">
+    <!-- Map nodes rendered by JS -->
+  </div>
+
+  <div class="zoom-controls">
+    <button class="zoom-btn" id="zoomInBtn" title="Zoom In">+</button>
+    <button class="zoom-btn" id="zoomOutBtn" title="Zoom Out">−</button>
+    <button class="zoom-btn" id="zoomResetBtn" title="Reset View">⌂</button>
+  </div>
+</div>
+
+<!-- Knowledge Check Modal -->
+<div class="modal-overlay" id="topicModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle">Knowledge Check</div>
+      <button class="modal-close" id="modalClose">×</button>
+    </div>
+    <div class="modal-body" id="modalBody">
+      <!-- Questions rendered here -->
+    </div>
+    <div class="modal-footer">
+      <button class="modal-nav-btn secondary" id="prevBtn" disabled>← Previous</button>
+      <div class="modal-progress" id="modalProgress">1 / 8</div>
+      <button class="modal-nav-btn" id="nextBtn">Next →</button>
+    </div>
+  </div>
+</div>
+
+<!-- How to Use Modal -->
+<div class="modal-overlay" id="howToUseModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">How to use this map</div>
+      <button class="modal-close" id="howToUseClose">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="how-to-use-content">
+        <p>Work through the three topics. Match ideas, check claims against the map, and revisit the referenced sections when needed.</p>
+
+        <h3>How it works</h3>
+        <ul>
+          <li>Drag answer cards into matching spaces and select <strong>"Check answers"</strong> to receive feedback.</li>
+          <li>In Topic 02 you choose between <strong>True</strong>, <strong>False</strong> and <strong>Not stated</strong>. Choose <em>Not stated</em> only if the full map says nothing about the claim.</li>
+          <li>If an answer is incorrect, the feedback points you to the <strong>exact section of the full map</strong> to revisit.</li>
+          <li>Your answers are saved in this browser.</li>
+        </ul>
+
+        <p style="margin-top: 16px;"><strong>Got it?</strong> Close this window and click on a topic node to begin!</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA: Knowledge Check aligned with the Microlearning Map.
+// Topic 01 uses "Why do we use..." questions covering core concepts,
+// benefits and risks.
+// Topic 02 uses plain True / False / Not stated options.
+// Topic 03 matches research theories to microlearning.
+// ============================================================
+const TFNS = [
+  { key: "true",  text: "True" },
+  { key: "false", text: "False" },
+  { key: "ns",    text: "Not stated" }
+];
+
+const topicsData = [
+ {id:0,number:"01",title:"Why do we use gamification?",description:"Match design choices and game elements to their pedagogical purposes",mapNodeRef:"Definition · Mechanics · Benefits · Risks",position:{x:200,y:200},questions:[
+ {id:"q1",question:"Why do we use gamification in foreign language teaching?",leftItems:["Why do we use gamification in foreign language teaching?"],rightItems:[{key:"a",text:"To turn every language task into a complete digital game"},{key:"b",text:"To use selected game-design elements to support purposeful language practice and progress towards learning outcomes"},{key:"c",text:"To reward learners regardless of whether they practise the target language"}],correctMatches:{"Why do we use gamification in foreign language teaching?":"b"},feedbackRef:"Definition, scope & key distinctions"},
+ {id:"q2",question:"Why is gamification different from Game-Based Learning?",leftItems:["Why is gamification different from Game-Based Learning?"],rightItems:[{key:"a",text:"Gamification adds selected game elements to a non-game task, whereas GBL uses a game as the learning vehicle"},{key:"b",text:"Gamification always requires digital technology, but GBL never does"},{key:"c",text:"GBL uses points only, while gamification uses narrative"}],correctMatches:{"Why is gamification different from Game-Based Learning?":"a"},feedbackRef:"Definition, scope & key distinctions"},
+ {id:"q3",question:"Why should game mechanics be aligned with measurable language outcomes?",leftItems:["Why align mechanics with language outcomes?"],rightItems:[{key:"a",text:"To make the scoring system more complicated"},{key:"b",text:"To ensure learners focus on meaningful language use rather than mechanics or rewards alone"},{key:"c",text:"To make every learner compete against the whole class"}],correctMatches:{"Why align mechanics with language outcomes?":"b"},feedbackRef:"Designing and implementing a gamified lesson"},
+ {id:"q4",question:"Why can meaningful choice, competence and social connection support motivation?",leftItems:["Why can these needs support motivation?"],rightItems:[{key:"a",text:"They are associated with autonomy, competence and relatedness in Self-Determination Theory"},{key:"b",text:"They guarantee that learners will always be intrinsically motivated"},{key:"c",text:"They remove the need for feedback or clear goals"}],correctMatches:{"Why can these needs support motivation?":"a"},feedbackRef:"Theoretical & pedagogical foundations"},
+ {id:"q5",question:"Why should challenges be balanced with learners' skills?",leftItems:["Why balance challenge and skill?"],rightItems:[{key:"a",text:"To keep tasks uniformly easy and avoid any effort"},{key:"b",text:"To support a flow-like experience in which challenge and perceived ability are appropriately matched"},{key:"c",text:"To increase time pressure in every activity"}],correctMatches:{"Why balance challenge and skill?":"b"},feedbackRef:"Theoretical & pedagogical foundations"},
+ {id:"q6",question:"Why use immediate feedback and hints during gamified language practice?",leftItems:["Why use immediate feedback and hints?"],rightItems:[{key:"a",text:"To show learners what they did, guide correction and support another attempt"},{key:"b",text:"To replace all teacher feedback with automated scores"},{key:"c",text:"To reveal answers before learners attempt the task"}],correctMatches:{"Why use immediate feedback and hints?":"a"},feedbackRef:"Game elements, mechanics & dynamics"},
+ {id:"q7",question:"Why can cooperation and shared goals be preferable to individual competition in some tasks?",leftItems:["Why choose cooperation?"],rightItems:[{key:"a",text:"Because cooperation makes language outcomes unnecessary"},{key:"b",text:"Because shared goals can encourage peer support, communication and collective progress"},{key:"c",text:"Because learners should receive identical scores regardless of participation"}],correctMatches:{"Why choose cooperation?":"b"},feedbackRef:"Game elements, mechanics & dynamics"},
+ {id:"q8",question:"Why should teachers avoid relying too heavily on points, prizes and leaderboards?",leftItems:["Why avoid overreliance on rewards?"],rightItems:[{key:"a",text:"Rewards can overshadow learning, undermine motivation or intensify unhealthy comparison if poorly designed"},{key:"b",text:"Game elements are never useful in language education"},{key:"c",text:"Points are only suitable for adult learners"}],correctMatches:{"Why avoid overreliance on rewards?":"a"},feedbackRef:"Benefits, limitations & conditions for success"}]},
+ {id:1,number:"02",title:"Check claims against the map",description:"Decide whether each statement is True, False or Not stated",mapNodeRef:"Concepts · Applications · Risks",position:{x:600,y:200},questions:[
+ {id:"q1",question:"Check this claim against the full map:",leftItems:["Gamification and Game-Based Learning refer to exactly the same approach."],rightItems:TFNS,correctMatches:{"Gamification and Game-Based Learning refer to exactly the same approach.":"false"},explain:"The map distinguishes gamification (game elements in a non-game context) from learning through a game.",feedbackRef:"Definition, scope & key distinctions"},
+ {id:"q2",question:"Check this claim against the full map:",leftItems:["Role-play by itself is necessarily gamification."],rightItems:TFNS,correctMatches:{"Role-play by itself is necessarily gamification.":"false"},explain:"Role-play may be gamified using missions, constraints, feedback or scoring, but role-play alone is not necessarily gamification.",feedbackRef:"Definition, scope & key distinctions"},
+ {id:"q3",question:"Check this claim against the full map:",leftItems:["Gamification can be implemented using both digital and non-digital resources."],rightItems:TFNS,correctMatches:{"Gamification can be implemented using both digital and non-digital resources.":"true"},explain:"The map includes both digital and non-digital approaches.",feedbackRef:"Definition, scope & key distinctions"},
+ {id:"q4",question:"Check this claim against the full map:",leftItems:["Gamified vocabulary practice can involve retrieval and repeated review."],rightItems:TFNS,correctMatches:{"Gamified vocabulary practice can involve retrieval and repeated review.":"true"},explain:"Retrieval practice and spaced learning are among the foundations and applications discussed.",feedbackRef:"Theoretical & pedagogical foundations"},
+ {id:"q5",question:"Check this claim against the full map:",leftItems:["A leaderboard is required for every gamified language lesson."],rightItems:TFNS,correctMatches:{"A leaderboard is required for every gamified language lesson.":"false"},explain:"Leaderboards are one possible mechanic, not a required component; mechanics should be selected purposefully.",feedbackRef:"Game elements, mechanics & dynamics"},
+ {id:"q6",question:"Check this claim against the full map:",leftItems:["Gamified tasks may support speaking, listening, reading, writing and integrated skills."],rightItems:TFNS,correctMatches:{"Gamified tasks may support speaking, listening, reading, writing and integrated skills.":"true"},explain:"The map covers applications across language skills and intercultural communication.",feedbackRef:"Language-teaching applications"},
+ {id:"q7",question:"Check this claim against the full map:",leftItems:["Gamification automatically ensures that every learner is included and motivated."],rightItems:TFNS,correctMatches:{"Gamification automatically ensures that every learner is included and motivated.":"false"},explain:"The map identifies anxiety, exclusion, fairness and conditions for success as issues to consider.",feedbackRef:"Benefits, limitations & conditions for success"},
+ {id:"q8",question:"Check this claim against the full map:",leftItems:["The map prescribes one specific app that teachers must use in all gamified lessons."],rightItems:TFNS,correctMatches:{"The map prescribes one specific app that teachers must use in all gamified lessons.":"ns"},explain:"The map discusses tools and evidence, but does not prescribe a universal app.",feedbackRef:"Research evidence & classroom implementation"}]},
+ {id:2,number:"03",title:"Research evidence & lesson design",description:"Match research, design steps and classroom evidence with their implications",mapNodeRef:"Research · Implementation",position:{x:400,y:500},questions:[
+ {id:"q1",question:"Match the concept with its implication for gamified language teaching:",leftItems:["Self-Determination Theory (SDT)"],rightItems:[{key:"a",text:"Suggests motivation is supported by autonomy, competence and relatedness"},{key:"b",text:"Requires learners to compete for a single top score"},{key:"c",text:"Focuses exclusively on technology features"}],correctMatches:{"Self-Determination Theory (SDT)":"a"},feedbackRef:"Theoretical & pedagogical foundations"},
+ {id:"q2",question:"Match the concept with its implication for gamified language teaching:",leftItems:["Flow theory"],rightItems:[{key:"a",text:"Avoids giving learners any challenge"},{key:"b",text:"Highlights balancing challenge with learner skill and providing clear goals and feedback"},{key:"c",text:"Means tasks should always be timed"}],correctMatches:{"Flow theory":"b"},feedbackRef:"Theoretical & pedagogical foundations"},
+ {id:"q3",question:"Match the lesson-design step with its purpose:",leftItems:["Define measurable language outcomes"],rightItems:[{key:"a",text:"Choose a decorative theme before considering learning"},{key:"b",text:"Specify observable language performance so mechanics and assessment can align"},{key:"c",text:"Decide prizes independently of task outcomes"}],correctMatches:{"Define measurable language outcomes":"b"},feedbackRef:"Designing and implementing a gamified lesson"},
+ {id:"q4",question:"Match the lesson-design step with its purpose:",leftItems:["Select aligned mechanics"],rightItems:[{key:"a",text:"Select points, missions, cooperation, feedback or other elements because they serve the outcome and scenario"},{key:"b",text:"Use every available mechanic in the same activity"},{key:"c",text:"Prioritize leaderboard position over language practice"}],correctMatches:{"Select aligned mechanics":"a"},feedbackRef:"Designing and implementing a gamified lesson"},
+ {id:"q5",question:"Match the research pattern with a cautious classroom interpretation:",leftItems:["Evidence from reviews of gamification in EFL/ESL"],rightItems:[{key:"a",text:"Evidence supports considering gamification, but effects and designs vary; context and study limitations matter"},{key:"b",text:"All studies prove that gamification works equally for every skill and learner"},{key:"c",text:"Reviews show that learning outcomes should not be measured"}],correctMatches:{"Evidence from reviews of gamification in EFL/ESL":"a"},feedbackRef:"Research evidence & classroom implementation"},
+ {id:"q6",question:"Match the classroom design choice with a suitable implication:",leftItems:["Cooperation versus competition"],rightItems:[{key:"a",text:"Treat either format as universally superior"},{key:"b",text:"Consider the task, learners and outcomes; cooperation and competition may produce different experiences"},{key:"c",text:"Avoid group interaction in vocabulary learning"}],correctMatches:{"Cooperation versus competition":"b"},feedbackRef:"Research evidence & classroom implementation"},
+ {id:"q7",question:"Match the implementation step with what it involves:",leftItems:["Give feedback and debrief"],rightItems:[{key:"a",text:"Only announce winners and move on"},{key:"b",text:"Discuss language performance, strategies, mistakes and how learning transfers beyond the game"},{key:"c",text:"Remove reflection to preserve the game narrative"}],correctMatches:{"Give feedback and debrief":"b"},feedbackRef:"Designing and implementing a gamified lesson"},
+ {id:"q8",question:"Match the final design consideration with its purpose:",leftItems:["Accessibility, inclusion and fairness"],rightItems:[{key:"a",text:"Adapt participation, mechanics and conditions so learners can engage without avoidable barriers or unfair disadvantages"},{key:"b",text:"Make all tasks identical regardless of learner needs"},{key:"c",text:"Use speed as the only measure of success"}],correctMatches:{"Accessibility, inclusion and fairness":"a"},feedbackRef:"Benefits, limitations & conditions for success"}]}
+];
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  currentTopic: null,
+  currentQuestion: 0,
+  answers: {},
+  checked: {},
+  completed: new Set(),
+  mapPosition: { x: 0, y: 0 },
+  mapZoom: 1,
+  isDragging: false,
+  dragStart: { x: 0, y: 0 }
+};
+
+topicsData.forEach(topic => {
+  state.answers[topic.id] = {};
+  state.checked[topic.id] = {};
+  topic.questions.forEach(q => {
+    state.answers[topic.id][q.id] = {};
+    state.checked[topic.id][q.id] = false;
+  });
+});
+
+// ============================================================
+// MAP RENDERING & INTERACTION
+// ============================================================
+function renderMap() {
+  const canvas = document.getElementById('mapCanvas');
+  canvas.innerHTML = '';
+
+  topicsData.forEach(topic => {
+    const card = document.createElement('div');
+    card.className = 'map-node' + (state.completed.has(topic.id) ? ' completed' : '');
+    card.style.left = topic.position.x + 'px';
+    card.style.top = topic.position.y + 'px';
+
+    card.innerHTML = `
+      <div class="node-header">
+        <div style="font-size: 1.6rem; font-weight: 700; margin-bottom: 4px;">${topic.number}</div>
+      </div>
+      <div class="node-body">
+        <div class="node-title">${topic.title}</div>
+        <div class="node-desc">${topic.description}</div>
+        <div class="node-badge">${topic.mapNodeRef}</div>
+      </div>
+    `;
+
+    card.addEventListener('click', () => openTopic(topic.id));
+    canvas.appendChild(card);
+  });
+
+  updateProgress();
+}
+
+function updateProgress() {
+  const done = state.completed.size;
+  const total = topicsData.length;
+  document.getElementById('progressInfo').textContent = `Completed sections: ${done} of ${total}`;
+}
+
+const mapContainer = document.getElementById('mapContainer');
+const mapCanvas = document.getElementById('mapCanvas');
+
+mapContainer.addEventListener('mousedown', (e) => {
+  if (e.target.closest('.map-node') || e.target.closest('.zoom-controls')) return;
+  state.isDragging = true;
+  state.dragStart = { x: e.clientX - state.mapPosition.x, y: e.clientY - state.mapPosition.y };
+  mapContainer.classList.add('dragging');
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (!state.isDragging) return;
+  state.mapPosition.x = e.clientX - state.dragStart.x;
+  state.mapPosition.y = e.clientY - state.dragStart.y;
+  updateMapTransform();
+});
+
+document.addEventListener('mouseup', () => {
+  state.isDragging = false;
+  mapContainer.classList.remove('dragging');
+});
+
+function updateMapTransform() {
+  mapCanvas.style.transform = `translate(${state.mapPosition.x}px, ${state.mapPosition.y}px) scale(${state.mapZoom})`;
+}
+
+document.getElementById('zoomInBtn').addEventListener('click', () => {
+  state.mapZoom = Math.min(state.mapZoom + 0.15, 2.5);
+  updateMapTransform();
+});
+
+document.getElementById('zoomOutBtn').addEventListener('click', () => {
+  state.mapZoom = Math.max(state.mapZoom - 0.15, 0.4);
+  updateMapTransform();
+});
+
+document.getElementById('zoomResetBtn').addEventListener('click', () => {
+  state.mapZoom = 1;
+  state.mapPosition = { x: 0, y: 0 };
+  updateMapTransform();
+});
+
+// ============================================================
+// KNOWLEDGE CHECK MODAL LOGIC
+// ============================================================
+function openTopic(topicId) {
+  state.currentTopic = topicId;
+  state.currentQuestion = 0;
+  renderQuestion();
+  document.getElementById('topicModal').classList.add('show');
+}
+
+function closeTopic() {
+  document.getElementById('topicModal').classList.remove('show');
+  state.currentTopic = null;
+}
+
+document.getElementById('modalClose').addEventListener('click', closeTopic);
+
+function renderQuestion() {
+  const topic = topicsData[state.currentTopic];
+  const question = topic.questions[state.currentQuestion];
+  const isChecked = state.checked[topic.id][question.id];
+  const isShortOptions = question.rightItems === TFNS;
+
+  document.getElementById('modalTitle').textContent = `TOPIC ${topic.number}`;
+  document.getElementById('modalProgress').textContent = `${state.currentQuestion + 1} / ${topic.questions.length}`;
+
+  document.getElementById('prevBtn').disabled = state.currentQuestion === 0;
+  document.getElementById('nextBtn').disabled = state.currentQuestion === topic.questions.length - 1;
+
+  const body = document.getElementById('modalBody');
+
+  let html = `<div class="question-container">`;
+  html += `<div class="question-text">${question.question}</div>`;
+  html += `<div class="match-area">`;
+
+  // Left column (drop zones)
+  html += `<div class="match-column">`;
+  html += `<div class="match-column-title">${isShortOptions ? 'Claim' : 'Question'}</div>`;
+  question.leftItems.forEach(item => {
+    const userAnswer = state.answers[topic.id][question.id][item];
+    const correctKey = question.correctMatches[item];
+    const isCorrect = isChecked && userAnswer === correctKey;
+    const isIncorrect = isChecked && userAnswer && userAnswer !== correctKey;
+
+    html += `<div class="drop-zone ${isCorrect ? 'correct' : ''} ${isIncorrect ? 'incorrect' : ''} ${userAnswer ? 'filled' : ''}" data-item="${item}">`;
+    html += `<strong>${item}</strong>`;
+    if (userAnswer) {
+      const selectedOption = question.rightItems.find(o => o.key === userAnswer);
+      html += `<div class="matched-text">${selectedOption.text}</div>`;
+    }
+    if (isIncorrect) {
+      const correctOption = question.rightItems.find(o => o.key === correctKey);
+      html += `<div class="correct-answer-hint">✓ Correct: ${correctOption.text}</div>`;
+      html += `<div class="map-redirect-hint">💡 Revisit the "<strong>${question.feedbackRef}</strong>" section of the full map to check this information.</div>`;
+    }
+    html += `</div>`;
+  });
+  html += `</div>`;
+
+  // Right column (draggable items)
+  html += `<div class="match-column">`;
+  html += `<div class="match-column-title">${isShortOptions ? 'Choose one' : 'Available Answers'}</div>`;
+  const usedKeys = Object.values(state.answers[topic.id][question.id]);
+  question.rightItems.forEach(option => {
+    const isUsed = usedKeys.includes(option.key);
+    if (!isUsed || isChecked) {
+      html += `<div class="draggable-item ${isShortOptions ? 'short' : ''}" draggable="${!isChecked}" data-key="${option.key}">${option.text}</div>`;
+    }
+  });
+  html += `</div>`;
+
+  html += `</div>`; // match-area
+  html += `<div class="feedback-box" id="feedbackBox"></div>`;
+
+  if (!isChecked) {
+    html += `<div style="margin-top: 20px; text-align: center;">`;
+    html += `<button class="modal-nav-btn" id="checkBtn" style="padding: 10px 24px; font-size: 1rem;">Check answers</button>`;
+    html += `</div>`;
+  }
+
+  html += `</div>`; // question-container
+
+  body.innerHTML = html;
+
+  if (!isChecked) {
+    setupDragAndDrop(question);
+    document.getElementById('checkBtn').addEventListener('click', () => checkAnswers(question));
+  }
+}
+
+function setupDragAndDrop(question) {
+  const draggables = document.querySelectorAll('.draggable-item');
+  const dropZones = document.querySelectorAll('.drop-zone');
+
+  draggables.forEach(draggable => {
+    draggable.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', e.target.dataset.key);
+      e.target.classList.add('dragging');
+    });
+    draggable.addEventListener('dragend', (e) => {
+      e.target.classList.remove('dragging');
+    });
+
+    // Click / tap fallback
+    draggable.addEventListener('click', () => {
+      const key = draggable.dataset.key;
+      const zone = dropZones[0];
+      if (zone) {
+        state.answers[state.currentTopic][question.id][zone.dataset.item] = key;
+        renderQuestion();
+      }
+    });
+  });
+
+  dropZones.forEach(zone => {
+    zone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      zone.classList.add('drag-over');
+    });
+    zone.addEventListener('dragleave', () => {
+      zone.classList.remove('drag-over');
+    });
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      zone.classList.remove('drag-over');
+      const key = e.dataTransfer.getData('text/plain');
+      const item = zone.dataset.item;
+
+      Object.keys(state.answers[state.currentTopic][question.id]).forEach(otherItem => {
+        if (state.answers[state.currentTopic][question.id][otherItem] === key) {
+          delete state.answers[state.currentTopic][question.id][otherItem];
+        }
+      });
+
+      state.answers[state.currentTopic][question.id][item] = key;
+      renderQuestion();
+    });
+
+    // Click to clear
+    zone.addEventListener('click', () => {
+      const item = zone.dataset.item;
+      if (state.answers[state.currentTopic][question.id][item]) {
+        delete state.answers[state.currentTopic][question.id][item];
+        renderQuestion();
+      }
+    });
+  });
+}
+
+function checkAnswers(question) {
+  const topic = topicsData[state.currentTopic];
+  const answers = state.answers[topic.id][question.id];
+
+  const unanswered = question.leftItems.filter(item => !answers[item]);
+  if (unanswered.length > 0) {
+    showFeedback('error', 'Incomplete', `Please match all items. You have ${unanswered.length} item${unanswered.length > 1 ? 's' : ''} left.`);
+    return;
+  }
+
+  let correctCount = 0;
+  question.leftItems.forEach(item => {
+    if (answers[item] === question.correctMatches[item]) correctCount++;
+  });
+
+  const total = question.leftItems.length;
+  state.checked[topic.id][question.id] = true;
+
+  const allCorrect = topic.questions.every(q => {
+    const qAnswers = state.answers[topic.id][q.id];
+    return q.leftItems.every(item => qAnswers[item] === q.correctMatches[item]);
+  });
+
+  if (allCorrect) {
+    state.completed.add(topic.id);
+    renderMap();
+  }
+
+  renderQuestion();
+
+  const explanation = question.explain ? `<p class="explain">${question.explain}</p>` : '';
+
+  if (correctCount === total) {
+    showFeedback('success', `Correct — ${correctCount}/${total}`, `This matches the full map.${explanation}`);
+  } else if (correctCount > 0) {
+    showFeedback('partial', `${correctCount}/${total} correct`, `Check the hint above and revisit the suggested section of the full map.${explanation}`);
+  } else {
+    showFeedback('error', `${correctCount}/${total} correct`, `Go back to the "<strong>${question.feedbackRef}</strong>" section of the full map and re-read it before trying again.${explanation}`);
+  }
+}
+
+function showFeedback(level, title, message) {
+  const fb = document.getElementById('feedbackBox');
+  fb.className = `feedback-box show ${level}`;
+  fb.innerHTML = `<h3>${title}</h3><p>${message}</p>`;
+}
+
+// Navigation
+document.getElementById('prevBtn').addEventListener('click', () => {
+  if (state.currentQuestion > 0) {
+    state.currentQuestion--;
+    renderQuestion();
+  }
+});
+
+document.getElementById('nextBtn').addEventListener('click', () => {
+  const topic = topicsData[state.currentTopic];
+  if (state.currentQuestion < topic.questions.length - 1) {
+    state.currentQuestion++;
+    renderQuestion();
+  }
+});
+
+// ============================================================
+// HEADER CONTROLS
+// ============================================================
+document.getElementById('mapBtn').addEventListener('click', closeTopic);
+
+document.getElementById('outlineBtn').addEventListener('click', () => {
+  alert('Map Outline:\n\n01. Why do we use gamification?\n02. Check claims against the map (True / False / Not stated)\n03. Research evidence & lesson design');
+});
+
+document.getElementById('firstTopicBtn').addEventListener('click', () => openTopic(0));
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (confirm('Reset all knowledge check answers? This cannot be undone.')) {
+    topicsData.forEach(topic => {
+      state.answers[topic.id] = {};
+      state.checked[topic.id] = {};
+      topic.questions.forEach(q => {
+        state.answers[topic.id][q.id] = {};
+        state.checked[topic.id][q.id] = false;
+      });
+    });
+    state.completed.clear();
+    renderMap();
+    if (state.currentTopic !== null) renderQuestion();
+  }
+});
+
+document.getElementById('howToUseBtn').addEventListener('click', () => {
+  document.getElementById('howToUseModal').classList.add('show');
+});
+
+document.getElementById('howToUseClose').addEventListener('click', () => {
+  document.getElementById('howToUseModal').classList.remove('show');
+});
+
+document.getElementById('topicModal').addEventListener('click', (e) => {
+  if (e.target.id === 'topicModal') closeTopic();
+});
+
+document.getElementById('howToUseModal').addEventListener('click', (e) => {
+  if (e.target.id === 'howToUseModal') {
+    document.getElementById('howToUseModal').classList.remove('show');
+  }
+});
+
+// ============================================================
+// INIT
+// ============================================================
+renderMap();
+updateMapTransform();
+</script>
+
+</body>
+</html>
